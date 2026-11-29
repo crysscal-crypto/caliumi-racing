@@ -28,7 +28,7 @@ const ATTESA: Record<string, number> = {
 
 const chiave = () => Math.random().toString(36).slice(2, 12);
 
-// Le bozze scritte dall'IA con la copertina escono da sole dopo questo tempo, se Cristian non le ha già pubblicate o cancellate
+// Le bozze scritte dall'IA escono da sole dopo questo tempo (con o senza foto), se Cristian non le ha già pubblicate o cancellate
 const ATTESA_PUBBLICAZIONE = 2 * 3600 * 1000;
 
 function oraUscita(): string {
@@ -44,7 +44,7 @@ export async function pubblicaBozzeScadute(): Promise<string[]> {
   const c = sanity();
   const limite = new Date(Date.now() - ATTESA_PUBBLICAZIONE).toISOString();
   const bozze = await c.fetch<Record<string, unknown>[]>(
-    `*[_type == "notiziaRedazione" && _id in path("drafts.**") && autoPubblica == true && defined(copertina.asset) && _createdAt < $limite][0...3]`,
+    `*[_type == "notiziaRedazione" && _id in path("drafts.**") && autoPubblica == true && _createdAt < $limite][0...3]`,
     { limite }
   );
   const fatte: string[] = [];
@@ -331,7 +331,24 @@ type Foto = { url: string; credito: string; pagina: string };
 const LICENZE_OK = /^(cc[ -]by|cc[ -]by-sa|cc0|public domain|pd)/i;
 const pulisciHtml = (t: string) => t.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
+// Solo foto recenti (massimo 7 giorni) in cui il pilota è nominato e che sono di moto/gara:
+// se non ce n'è una adatta, l'articolo esce senza foto.
+const FOTO_MAX_GIORNI = 7;
+const PAROLE_MOTO =
+  /moto ?gp|moto2|moto3|superbike|worldsbk|\bsbk\b|grand prix|gran premio|\bgp\b|race|racing|gara|circuit|circuito|motorcycle|motorbike|\bmoto\b|ducati|yamaha|honda|aprilia|\bktm\b|bmw|kawasaki|paddock|pit lane|podium|podio|qualifying|sprint|warm ?up|free practice|\btest\b/i;
+const normalizza = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function dataFoto(meta: Record<string, { value?: string }>, caricata?: string): number {
+  const scatto = pulisciHtml(meta.DateTimeOriginal?.value ?? "");
+  const t = Date.parse(scatto.replace(/^(\d{4}):(\d{2}):(\d{2})/, "$1-$2-$3"));
+  if (!Number.isNaN(t)) return t;
+  return Date.parse(caricata ?? "") || 0;
+}
+
 async function fotoCommons(nome: string, campionato: string): Promise<Foto | null> {
+  const cognome = normalizza(nome.trim().split(/\s+/).slice(-1)[0] ?? "");
+  if (cognome.length < 3) return null;
+  const limite = Date.now() - FOTO_MAX_GIORNI * 24 * 3600 * 1000;
   for (const ricerca of [`"${nome}" ${campionato}`, `"${nome}"`]) {
     try {
       const q = new URLSearchParams({
@@ -340,9 +357,10 @@ async function fotoCommons(nome: string, campionato: string): Promise<Foto | nul
         generator: "search",
         gsrsearch: `filetype:bitmap ${ricerca}`,
         gsrnamespace: "6",
-        gsrlimit: "10",
+        gsrlimit: "20",
+        gsrsort: "create_timestamp_desc",
         prop: "imageinfo",
-        iiprop: "url|extmetadata|size",
+        iiprop: "url|extmetadata|size|timestamp",
         iiurlwidth: "1600",
       });
       const res = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, {
@@ -356,7 +374,9 @@ async function fotoCommons(nome: string, campionato: string): Promise<Foto | nul
             string,
             {
               index?: number;
+              title?: string;
               imageinfo?: {
+                timestamp?: string;
                 thumburl?: string;
                 descriptionurl?: string;
                 width?: number;
@@ -374,6 +394,15 @@ async function fotoCommons(nome: string, campionato: string): Promise<Foto | nul
         const licenza = pulisciHtml(meta.LicenseShortName?.value ?? "");
         if (!info?.thumburl || (info.width ?? 0) < 800 || (info.width ?? 0) < (info.height ?? 0)) continue;
         if (!LICENZE_OK.test(licenza)) continue;
+        // recente: scattata (o caricata, se manca la data di scatto) negli ultimi 7 giorni
+        if (dataFoto(meta, info.timestamp) < limite) continue;
+        // coerente: il pilota è nominato nel titolo o nella descrizione, e la foto è di moto/gara
+        const testoFoto = normalizza(
+          [p.title, meta.ImageDescription?.value, meta.ObjectName?.value, meta.Categories?.value]
+            .map((x) => pulisciHtml(x ?? ""))
+            .join(" ")
+        );
+        if (!testoFoto.includes(cognome) || !PAROLE_MOTO.test(testoFoto)) continue;
         const autore = pulisciHtml(meta.Artist?.value ?? "") || "Autore sconosciuto";
         return {
           url: info.thumburl,
@@ -456,7 +485,7 @@ export async function giroArticoli(scadenza: number): Promise<{ scritti: string[
           };
         }
       } catch {
-        // senza copertina: resta bozza e si aggiunge dallo Studio
+        // senza copertina: l'articolo esce lo stesso, senza foto
       }
 
       const id = `notizia-${chiave()}${chiave()}`;
@@ -473,10 +502,11 @@ export async function giroArticoli(scadenza: number): Promise<{ scritti: string[
         dataPubblicazione: new Date().toISOString(),
         sommario: a.sommario.slice(0, 220),
         testo: daMarkdown(a.testo),
-        ...(copertina ? { copertina, autoPubblica: true } : {}),
+        ...(copertina ? { copertina } : {}),
+        autoPubblica: true,
       });
       await avvisa(
-        copertina ? `${a.titolo} (esce da solo alle ${oraUscita()})` : `${a.titolo} (manca la foto: non esce da solo)`,
+        `${a.titolo} (esce da solo alle ${oraUscita()}${copertina ? "" : ", senza foto"})`,
         `${SITO}/studio/structure/notiziaRedazione;${id}`
       );
       scritti.push(`${x.chiave}: ${a.titolo}`);
@@ -661,7 +691,7 @@ Rispondi SOLO con un JSON valido, senza altro testo:
           }
         }
       } catch {
-        // senza foto: Cristian la aggiunge dallo Studio prima di pubblicare
+        // nessuna foto adatta: l'articolo esce senza foto
       }
     }
 
@@ -679,10 +709,11 @@ Rispondi SOLO con un JSON valido, senza altro testo:
       dataPubblicazione: new Date().toISOString(),
       sommario: a.sommario.slice(0, 220),
       testo: daMarkdown(a.testo),
-      ...(copertina ? { copertina, autoPubblica: true } : {}),
+      ...(copertina ? { copertina } : {}),
+      autoPubblica: true,
     });
     await avvisa(
-      copertina ? `${a.titolo} (esce da solo alle ${oraUscita()})` : `${a.titolo} (manca la foto: non esce da solo)`,
+      `${a.titolo} (esce da solo alle ${oraUscita()}${copertina ? "" : ", senza foto"})`,
       `${SITO}/studio/structure/notiziaRedazione;${id}`
     );
     scritti.push(`attualità: ${a.titolo}`);
