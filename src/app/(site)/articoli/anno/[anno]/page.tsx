@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import ElencoArticoli from "@/components/ElencoArticoli";
 import { getTuttiArticoli } from "@/sanity/lib/articoli";
 
@@ -31,7 +31,8 @@ export default async function AnnoPage({
   const year = Number(anno);
   const tutti = await getTuttiArticoli();
   const articoli = tutti.filter((a) => a.year === year);
-  if (articoli.length === 0) notFound();
+  // anno senza articoli: porto il visitatore all'archivio invece della pagina 404
+  if (articoli.length === 0) permanentRedirect("/articoli");
 
   return (
     <ElencoArticoli

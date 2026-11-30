@@ -68,19 +68,33 @@ export type RigaCostruttoriSBK = { id: string; pos: number; nome: string; iso: s
 export type GaraSBK = { round: RoundSBK; sessione: SessioneSBK; righe: RigaRisultatoSBK[] };
 
 // ---------- Chiamate ----------
+// Su Cloudflare l'API WorldSBK viene bloccata come quella MotoGP: in quel caso le richieste passano
+// dallo stesso ponte Google Apps Script (MOTOGP_PROXY_URL, parametro f=wsbk). Altrove (GitHub, PC) va diretta.
 async function api(percorso: string, cache: number): Promise<Risposta | null> {
+  const ponte = process.env.MOTOGP_PROXY_URL;
+  const indirizzo = ponte ? `${ponte}?f=wsbk&p=${encodeURIComponent(percorso)}` : `${BASE}${percorso}`;
   try {
-    const res = await fetch(`${BASE}${percorso}`, {
-      // Stagione in corso: sempre dati freschi (la cache restava ferma per giorni). Stagioni passate: cache lunga.
-      ...(cache <= ORA ? { cache: "no-store" as const } : { next: { revalidate: cache } }),
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "Mozilla/5.0 (compatible; CaliumiRacing/1.0; +https://caliumiracing.com)",
-      },
-      signal: AbortSignal.timeout(10000), // mai bloccare la pagina se la fonte non risponde
+    const res = await fetch(indirizzo, {
+      // Stagione in corso: dati freschi (con il ponte ogni 60 secondi, per il limite di richieste al giorno).
+      // Stagioni passate: cache lunga.
+      ...(cache <= ORA
+        ? ponte
+          ? { next: { revalidate: 60 } }
+          : { cache: "no-store" as const }
+        : { next: { revalidate: cache } }),
+      headers: ponte
+        ? { Accept: "application/json" }
+        : {
+            Accept: "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; CaliumiRacing/1.0; +https://caliumiracing.com)",
+          },
+      signal: AbortSignal.timeout(15000), // mai bloccare la pagina se la fonte non risponde
     });
     if (!res.ok) return null;
-    return (await res.json()) as Risposta;
+    const dati = (await res.json()) as Risposta & { __errore?: number };
+    // il ponte segnala così gli errori dell'API (es. 404)
+    if (dati && typeof dati === "object" && "__errore" in dati) return null;
+    return dati;
   } catch {
     return null;
   }
