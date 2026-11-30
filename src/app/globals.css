@@ -69,7 +69,16 @@ aside:has(> ins.adsbygoogle[data-ad-status="unfilled"]) {
   display: none !important;
 }
 
-/* Annunci sottili ed eleganti: 90px su computer, 60px su telefono */
+/* Annunci adattivi: spazio minimo riservato mentre carica (la pagina non "salta") */
+.annuncio-adattivo {
+  min-height: 90px;
+}
+/* Il riquadro sparisce del tutto se Google non ha un annuncio da mostrare */
+aside.annuncio-riquadro:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
+  display: none !important;
+}
+
+/* Barra in basso: annuncio sottile, 90px su computer, 60px su telefono */
 .annuncio-sottile {
   height: 90px;
   max-height: 90px;

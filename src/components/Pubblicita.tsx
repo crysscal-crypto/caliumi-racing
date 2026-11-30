@@ -6,7 +6,8 @@ import { ADSENSE_CLIENT } from "@/components/adsense";
 
 // ===== CONFIGURAZIONE ANNUNCI =====
 // Il codice editore AdSense è in src/components/adsense.ts
-// Tutti gli annunci sono "sottili": altezza fissa 90px su computer e 60px su telefono.
+// Annunci adattivi dentro le pagine (Google sceglie la misura che sta meglio, in un riquadro elegante);
+// solo la barra fissa in basso resta sottile (90px su computer, 60px su telefono).
 
 const SLOT: Record<Posizione, string> = {
   "home-notizie": "4070460060",
@@ -68,14 +69,34 @@ export default function Pubblicita({
     );
   }
 
+  // La barra fissa in basso resta sottile, per non coprire la pagina
+  if (posizione === "barra-basso") {
+    return (
+      <aside className={`overflow-hidden ${className}`} aria-label="Pubblicità">
+        <p className="mb-0.5 text-center text-[9px] uppercase tracking-widest text-white/25">Pubblicità</p>
+        <ins
+          className="adsbygoogle annuncio-sottile"
+          style={{ display: "block", width: "100%" }}
+          data-ad-client={ADSENSE_CLIENT}
+          data-ad-slot={slot}
+        />
+      </aside>
+    );
+  }
+
   return (
-    <aside className={`overflow-hidden ${className}`} aria-label="Pubblicità">
-      <p className="mb-0.5 text-center text-[9px] uppercase tracking-widest text-white/25">Pubblicità</p>
+    <aside
+      className={`annuncio-riquadro mx-auto w-full max-w-3xl overflow-hidden rounded-xl border border-white/10 bg-black/20 px-2 pb-2 pt-1 ${className}`}
+      aria-label="Pubblicità"
+    >
+      <p className="mb-1 text-center text-[9px] uppercase tracking-widest text-white/30">Pubblicità</p>
       <ins
-        className="adsbygoogle annuncio-sottile"
+        className="adsbygoogle annuncio-adattivo"
         style={{ display: "block", width: "100%" }}
         data-ad-client={ADSENSE_CLIENT}
         data-ad-slot={slot}
+        data-ad-format="auto"
+        data-full-width-responsive="true"
       />
     </aside>
   );
