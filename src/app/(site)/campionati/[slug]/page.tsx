@@ -7,7 +7,8 @@ import { racingFont } from "@/sanity/lib/fonts";
 import GalleryGrid from "@/components/GalleryGrid";
 import Pubblicita from "@/components/Pubblicita";
 import Testo from "@/components/Testo";
-import { getCampionato, getCollegati } from "@/sanity/lib/campionati";
+import FotoDidascalia from "@/components/FotoDidascalia";
+import { getCampionato, getCollegati, getStagioniCampionato } from "@/sanity/lib/campionati";
 
 export const revalidate = 60;
 
@@ -32,7 +33,7 @@ export default async function CampionatoPage({ params }: Props) {
   const c = await getCampionato(slug);
   if (!c) notFound();
 
-  const { articoli, foto } = await getCollegati(c.categorie ?? []);
+  const [{ articoli, foto }, stagioni] = await Promise.all([getCollegati(c.categorie ?? []), getStagioniCampionato(slug)]);
   const albo = [...(c.alboDoro ?? [])].sort((a, b) => (a.anno ?? 0) - (b.anno ?? 0));
 
   const jsonLd = {
@@ -74,6 +75,7 @@ export default async function CampionatoPage({ params }: Props) {
           {(c.sezioni ?? []).map((s) => (
             <div key={s._key} className="mb-8">
               {s.titolo && <h2 className={`${racingFont.className} mb-3 text-2xl text-racing-yellow`}>{s.titolo}</h2>}
+              <FotoDidascalia foto={s.foto} altDefault={s.titolo || c.nome} className="mb-5" />
               {s.testo && <Testo testo={s.testo} />}
             </div>
           ))}
@@ -81,10 +83,48 @@ export default async function CampionatoPage({ params }: Props) {
           {c.esperienza && (
             <div className="mb-10 rounded-lg border border-racing-yellow/40 bg-carbon-900 p-5">
               <h2 className={`${racingFont.className} mb-2 text-xl text-racing-yellow`}>La mia esperienza</h2>
+              <FotoDidascalia foto={c.fotoEsperienza} altDefault={`Cristian Caliumi – ${c.nome}`} className="mb-4" />
               <Testo testo={c.esperienza} className="italic" />
             </div>
           )}
         </div>
+
+        {stagioni.length > 0 && (
+          <div className="mx-auto mb-12 max-w-5xl">
+            <h2 className={`${racingFont.className} mb-4 text-center text-2xl text-racing-yellow`}>Le stagioni, anno per anno</h2>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {stagioni.map((st) => (
+                <Link
+                  key={st._id}
+                  href={`/campionati/${slug}/${st.anno}`}
+                  className="group overflow-hidden rounded-lg bg-carbon-800 transition hover:scale-[1.02]"
+                >
+                  {st.foto?.asset ? (
+                    <img
+                      src={builder.image(st.foto).width(500).height(330).url()}
+                      alt={st.foto.alt || st.titolo}
+                      loading="lazy"
+                      className="h-36 w-full object-cover"
+                    />
+                  ) : (
+                    <div className={`${racingFont.className} flex h-36 items-center justify-center bg-carbon-900 text-4xl text-racing-yellow/50`}>
+                      {st.anno}
+                    </div>
+                  )}
+                  <div className="p-3">
+                    <p className={`${racingFont.className} text-xl text-racing-yellow`}>{st.anno}</p>
+                    {(st.campioni ?? []).map((k) => (
+                      <p key={k._key} className="text-xs text-white/70">
+                        {k.classe ? `${k.classe}: ` : ""}
+                        <span className="font-semibold text-white group-hover:text-racing-yellow">{k.pilota}</span>
+                      </p>
+                    ))}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {albo.length > 0 && (
           <div className="mx-auto mb-12 max-w-3xl">

@@ -5,6 +5,7 @@ import { getStagioni } from "@/sanity/lib/motogp";
 import { getStagioniSBK } from "@/sanity/lib/sbk";
 import { stagioniCIV } from "@/sanity/lib/civ";
 import { getSlugRedazione } from "@/sanity/lib/redazione";
+import { getTutteLeStagioni } from "@/sanity/lib/campionati";
 
 export const revalidate = 600;
 
@@ -85,6 +86,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // ignora
   }
 
+  let stagioniCampionati: MetadataRoute.Sitemap = [];
+  try {
+    stagioniCampionati = (await getTutteLeStagioni()).map((s) => pagina(`/campionati/${s.slug}/${s.anno}`, 0.6, "yearly", s.agg));
+  } catch {
+    // ignora
+  }
+
   const stagioniCiv: MetadataRoute.Sitemap = stagioniCIV()
     .slice(1)
     .map((s) => pagina(`/civ/${s.anno}`, 0.5, "yearly"));
@@ -94,5 +102,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     pagina(`/notizie/${n.slug}`, 0.8, "weekly", n.aggiornato)
   );
 
-  return [...fisse, ...nostre, ...dinamiche, ...stagioni, ...stagioniSBK, ...stagioniCiv];
+  return [...fisse, ...nostre, ...dinamiche, ...stagioni, ...stagioniSBK, ...stagioniCiv, ...stagioniCampionati];
 }

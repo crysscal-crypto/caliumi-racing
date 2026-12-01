@@ -8,6 +8,7 @@ const GIA_NEL_MENU = [
   'commentoNotizia',
   'articolo',
   'campionato',
+  'stagioneCampionato',
   'moto',
   'galleryItem',
   'pagina',
@@ -80,6 +81,7 @@ export const structure: StructureResolver = (S) =>
             .items([
               S.documentTypeListItem('articolo').title('🗞️ Articoli e ritagli di giornale'),
               S.documentTypeListItem('campionato').title('🏆 Campionati e classifiche'),
+              S.documentTypeListItem('stagioneCampionato').title('📅 Stagioni dei campionati'),
               S.documentTypeListItem('moto').title('🏍️ Le mie moto'),
               S.documentTypeListItem('galleryItem').title('📷 Gallery'),
               S.documentTypeListItem('pagina').title('📄 Pagine'),

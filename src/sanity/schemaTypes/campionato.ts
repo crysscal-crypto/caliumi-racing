@@ -50,12 +50,33 @@ export default defineType({
           fields: [
             defineField({ name: 'titolo', title: 'Titolo', type: 'string' }),
             defineField({ name: 'testo', title: 'Testo (riga vuota = nuovo paragrafo, riga che inizia con "- " = elenco)', type: 'text', rows: 8 }),
+            defineField({
+              name: 'foto',
+              title: 'Foto della sezione (facoltativa)',
+              description: 'Compare sotto il titolo della sezione. Per cambiarla: clicca sulla foto > Replace',
+              type: 'image',
+              options: { hotspot: true },
+              fields: [
+                defineField({ name: 'alt', title: 'Testo alternativo (SEO)', type: 'string' }),
+                defineField({ name: 'didascalia', title: 'Didascalia (facoltativa)', type: 'string' }),
+              ],
+            }),
           ],
-          preview: { select: { title: 'titolo' } },
+          preview: { select: { title: 'titolo', media: 'foto' } },
         }),
       ],
     }),
     defineField({ name: 'esperienza', title: 'La mia esperienza', type: 'text', rows: 6 }),
+    defineField({
+      name: 'fotoEsperienza',
+      title: 'Foto della mia esperienza (facoltativa)',
+      type: 'image',
+      options: { hotspot: true },
+      fields: [
+        defineField({ name: 'alt', title: 'Testo alternativo (SEO)', type: 'string' }),
+        defineField({ name: 'didascalia', title: 'Didascalia (facoltativa)', type: 'string' }),
+      ],
+    }),
     defineField({
       name: 'alboDoro',
       title: "Albo d'oro",
