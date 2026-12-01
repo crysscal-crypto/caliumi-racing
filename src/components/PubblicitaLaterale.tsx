@@ -9,8 +9,19 @@ import { ADSENSE_CLIENT } from "@/components/adsense";
 // Misuro lo spazio libero accanto al contenuto: 160x600 se c'è posto, 120x600 se è più stretto,
 // niente se non c'è spazio (così non coprono mai il contenuto, es. su telefono e tablet).
 // Cambiando pagina gli annunci si ricaricano.
+// In home non coprono la foto grande: partono all'altezza di "Ultime notizie" e, scorrendo,
+// salgono con la pagina fino a fermarsi in alto.
 const SLOT = "4070460060";
 const MARGINE = 8;
+const ALTO = 112; // distanza dal bordo alto quando l'annuncio resta fermo (sotto il menu)
+
+// In home l'annuncio parte dalla prima sezione dopo la foto grande ("Ultime notizie")
+function inizioColonne(pathname: string): number {
+  if (pathname !== "/") return ALTO;
+  const sezione = document.querySelector<HTMLElement>("main section.carbon-bg");
+  if (!sezione) return ALTO;
+  return Math.max(ALTO, sezione.getBoundingClientRect().top + 48);
+}
 
 type Formato = { larghezza: number; altezza: number } | null;
 
@@ -33,7 +44,15 @@ function scegliFormato(): Formato {
   return null;
 }
 
-function Colonna({ lato, formato }: { lato: "sinistra" | "destra"; formato: NonNullable<Formato> }) {
+function Colonna({
+  lato,
+  formato,
+  alto,
+}: {
+  lato: "sinistra" | "destra";
+  formato: NonNullable<Formato>;
+  alto: number;
+}) {
   useEffect(() => {
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
@@ -45,8 +64,8 @@ function Colonna({ lato, formato }: { lato: "sinistra" | "destra"; formato: NonN
   return (
     <aside
       aria-label="Pubblicità"
-      className={`fixed top-28 z-10 ${lato === "sinistra" ? "left-2" : "right-2"}`}
-      style={{ width: formato.larghezza }}
+      className={`fixed z-10 ${lato === "sinistra" ? "left-2" : "right-2"}`}
+      style={{ width: formato.larghezza, top: alto }}
     >
       <p className="mb-0.5 text-center text-[9px] uppercase tracking-widest text-white/25">Pubblicità</p>
       <ins
@@ -62,6 +81,7 @@ function Colonna({ lato, formato }: { lato: "sinistra" | "destra"; formato: NonN
 export default function PubblicitaLaterale() {
   const pathname = usePathname();
   const [formato, setFormato] = useState<Formato>(null);
+  const [alto, setAlto] = useState(ALTO);
 
   useEffect(() => {
     // misuro dopo che la pagina nuova è stata disegnata
@@ -70,11 +90,28 @@ export default function PubblicitaLaterale() {
     return () => clearTimeout(t);
   }, [pathname]);
 
+  // posizione verticale: segue lo scorrimento della pagina (serve solo in home)
+  useEffect(() => {
+    let frame = 0;
+    const aggiorna = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setAlto(inizioColonne(pathname)));
+    };
+    aggiorna();
+    window.addEventListener("scroll", aggiorna, { passive: true });
+    window.addEventListener("resize", aggiorna);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", aggiorna);
+      window.removeEventListener("resize", aggiorna);
+    };
+  }, [pathname]);
+
   if (!ADSENSE_CLIENT || !formato) return null;
   return (
     <>
-      <Colonna key={`s-${pathname}`} lato="sinistra" formato={formato} />
-      <Colonna key={`d-${pathname}`} lato="destra" formato={formato} />
+      <Colonna key={`s-${pathname}`} lato="sinistra" formato={formato} alto={alto} />
+      <Colonna key={`d-${pathname}`} lato="destra" formato={formato} alto={alto} />
     </>
   );
 }
