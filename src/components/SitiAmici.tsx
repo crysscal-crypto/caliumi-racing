@@ -22,9 +22,10 @@ const SITI = [
   },
 ];
 
-export default function SitiAmici() {
+// className: posizione del banner (di base in fondo alla pagina; in home anche sotto le notizie, come divisoria)
+export default function SitiAmici({ className = "mx-auto mt-12 max-w-7xl px-4 sm:px-6" }: { className?: string }) {
   return (
-    <section aria-label="Siti consigliati" className="mx-auto mt-12 max-w-7xl px-4 sm:px-6">
+    <section aria-label="Siti consigliati" className={className}>
       <p className="mb-3 text-xs uppercase tracking-widest text-white/40">Consigliati da Caliumi Racing</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {SITI.map((s) => (

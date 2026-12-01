@@ -6,6 +6,7 @@ import { racingFont } from "@/sanity/lib/fonts";
 import CardNotizia from "@/components/CardNotizia";
 import { getUltimeRedazione, urlCopertina } from "@/sanity/lib/redazione";
 import Pubblicita from "@/components/Pubblicita";
+import SitiAmici from "@/components/SitiAmici";
 import {
   type Notizia,
   getNotizie,
@@ -140,7 +141,8 @@ export default async function HomePage() {
                 />
               ))}
             </div>
-            <Pubblicita posizione="home-notizie" className="mt-8" />
+            {/* Banner My VibeOn e Antivirus Scout: piccoli, fanno da divisoria */}
+            <SitiAmici className="mt-8" />
           </div>
         </section>
       )}
@@ -251,6 +253,13 @@ export default async function HomePage() {
             }),
           }}
         />
+      </section>
+
+      {/* Pubblicità sotto le domande frequenti */}
+      <section className="carbon-bg">
+        <div className="content-panel mx-auto max-w-3xl px-4 pb-12 sm:px-6">
+          <Pubblicita posizione="home-notizie" />
+        </div>
       </section>
     </>
   );
