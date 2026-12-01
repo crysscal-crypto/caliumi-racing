@@ -99,7 +99,23 @@ const cacheAnno = (s: Stagione) => (s.current ? ORA : SETTIMANA);
 // ---------- Stagioni ----------
 export async function getStagioni(): Promise<Stagione[]> {
   const dati = await api<Stagione[]>("/seasons", 60 * 60 * 24);
-  return (dati ?? []).sort((a, b) => b.year - a.year);
+  const stagioni = (dati ?? []).sort((a, b) => b.year - a.year);
+  // La fonte passa alla stagione nuova già a fine novembre, quando ci sono ancora i test.
+  // Finché la stagione nuova non ha il primo Gran Premio iniziato, la stagione "in corso" resta la precedente.
+  const nuova = stagioni.find((s) => s.current);
+  const precedente = nuova && stagioni.find((s) => s.year === nuova.year - 1);
+  if (nuova && precedente) {
+    const oggi = new Date().toISOString().slice(0, 10);
+    // eventi della stagione nuova, test compresi (null = fonte non raggiungibile: non cambio niente)
+    const eventi = await api<Evento[]>(`/events?seasonUuid=${nuova.id}`, ORA);
+    const iniziata = (eventi ?? []).some((e) => !e.test && e.date_start.slice(0, 10) <= oggi);
+    if (eventi && !iniziata) {
+      return stagioni.map((s) =>
+        s === nuova ? { ...s, current: false } : s === precedente ? { ...s, current: true } : s
+      );
+    }
+  }
+  return stagioni;
 }
 
 export async function getStagione(anno?: number): Promise<Stagione | undefined> {
