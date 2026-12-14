@@ -23,15 +23,22 @@ permissions:
 jobs:
   pubblica:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      # ffmpeg-static scarica ffmpeg da GitHub: a volte va in timeout, quindi riprovo fino a 3 volte
       - name: Installo
-        run: npm ci --no-audit --no-fund
+        run: |
+          for i in 1 2 3; do
+            npm ci --no-audit --no-fund && exit 0
+            echo "Installazione fallita (tentativo $i), riprovo tra 10 secondi..."
+            sleep 10
+          done
+          exit 1
       - name: Giro di pubblicazione
         run: npm run giro
         env:
